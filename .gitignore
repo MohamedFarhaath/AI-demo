@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+backend/.env
+backend/vendor/
+backend/node_modules/
+backend/storage/*.key
+backend/database/database.sqlite
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local

@@ -1,0 +1,86 @@
+export interface Agent {
+  id: number;
+  name: string;
+  greeting: string;
+  system_instructions: string;
+  llm_provider: string;
+  llm_model: string | null;
+  voice_map: Record<string, string> | null;
+  default_language: string;
+  max_reply_sentences: number;
+  is_active: boolean;
+}
+
+export interface HealthResponse {
+  status: string;
+  providers: {
+    stt: { active: string; available: string[] };
+    tts: { active: string; available: string[] };
+    llm: {
+      active: string;
+      drivers: Record<string, { configured: boolean; model: string }>;
+    };
+  };
+}
+
+export interface StartSessionResponse {
+  session_id: number;
+  agent_id: number;
+  greeting: string;
+  default_language: string;
+  voice_id: string | null;
+  voice_map: Record<string, string>;
+}
+
+export interface LatencyBreakdown {
+  stt: number;
+  llm: number;
+  tts: number;
+  total: number;
+}
+
+export interface TurnResponse {
+  user_text: string;
+  detected_language: string;
+  reply_text: string;
+  reply_audio_url: string | null;
+  voice_id: string | null;
+  latency_ms: LatencyBreakdown;
+  warnings: string[];
+}
+
+export interface TranscriptEntry {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  language: string;
+  timestamp: string;
+  latency?: LatencyBreakdown;
+  warnings?: string[];
+}
+
+export const LANGUAGE_OPTIONS = [
+  { code: 'auto', label: 'Auto-detect (last confirmed)', bcp47: '' },
+  { code: 'si', label: 'Sinhala (si-LK)', bcp47: 'si-LK' },
+  { code: 'ta', label: 'Tamil (ta-IN)', bcp47: 'ta-IN' },
+  { code: 'en', label: 'English (en-US)', bcp47: 'en-US' },
+  { code: 'other', label: 'Other (custom BCP-47)', bcp47: '' },
+] as const;
+
+export function toBcp47(langCode: string): string {
+  const normalized = langCode.trim().toLowerCase();
+  if (!normalized) return 'en-US';
+  if (normalized.includes('-')) return langCode;
+  const map: Record<string, string> = {
+    si: 'si-LK',
+    ta: 'ta-IN',
+    en: 'en-US',
+    hi: 'hi-IN',
+    fr: 'fr-FR',
+    de: 'de-DE',
+    es: 'es-ES',
+    ja: 'ja-JP',
+    zh: 'zh-CN',
+  };
+  return map[normalized] ?? normalized;
+}
