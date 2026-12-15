@@ -12,6 +12,12 @@ class Agent extends Model
         'name',
         'greeting',
         'system_instructions',
+        'persona_role',
+        'mission_goal',
+        'conversation_style',
+        'guardrails',
+        'knowledge_context',
+        'opening_style',
         'llm_provider',
         'llm_model',
         'voice_map',
@@ -57,5 +63,31 @@ class Agent extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Snapshot the agent's configurable fields for agent_versions.
+     *
+     * @return array<string, mixed>
+     */
+    public function snapshotConfig(): array
+    {
+        return $this->only([
+            'name',
+            'greeting',
+            'system_instructions',
+            'persona_role',
+            'mission_goal',
+            'conversation_style',
+            'guardrails',
+            'knowledge_context',
+            'opening_style',
+            'llm_provider',
+            'llm_model',
+            'voice_map',
+            'default_language',
+            'max_reply_sentences',
+            'is_active',
+        ]);
     }
 }

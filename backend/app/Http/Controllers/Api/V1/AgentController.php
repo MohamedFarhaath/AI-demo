@@ -40,17 +40,7 @@ class AgentController extends Controller
         $version = AgentVersion::create([
             'agent_id' => $agent->id,
             'version' => $nextVersion,
-            'config' => $agent->only([
-                'name',
-                'greeting',
-                'system_instructions',
-                'llm_provider',
-                'llm_model',
-                'voice_map',
-                'default_language',
-                'max_reply_sentences',
-                'is_active',
-            ]),
+            'config' => $agent->snapshotConfig(),
             'edited_at' => now(),
         ]);
 

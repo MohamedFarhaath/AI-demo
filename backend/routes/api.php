@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class);
+    Route::get('/sessions', [VoiceTestController::class, 'sessions']);
 
     Route::get('/agents', [AgentController::class, 'index']);
     Route::get('/agents/{id}', [AgentController::class, 'show']);

@@ -1,6 +1,7 @@
 import type {
   Agent,
   HealthResponse,
+  SessionRecord,
   StartSessionResponse,
   TurnResponse,
 } from '../types/voice';
@@ -33,6 +34,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const voiceApi = {
   health: () => request<HealthResponse>('/health'),
+  listSessions: () => request<{ sessions: SessionRecord[] }>('/sessions'),
   listAgents: () => request<{ agents: Agent[] }>('/agents'),
   getAgent: (id: number) => request<{ agent: Agent; latest_version: number }>(`/agents/${id}`),
   updateAgent: (id: number, payload: Partial<Agent>) =>

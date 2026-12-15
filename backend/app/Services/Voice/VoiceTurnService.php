@@ -90,6 +90,10 @@ class VoiceTurnService
         $llmStart = microtime(true);
         $detectedLanguage = $languageHint ?: ($session->current_language ?: $agent->default_language);
         $replyText = '';
+        $intentOrTopic = null;
+        $needsFollowup = false;
+        $escalationSuggested = false;
+        $notes = null;
 
         try {
             $llm = $this->providers->llm($llmDriver, $agent->llm_model);
@@ -97,6 +101,10 @@ class VoiceTurnService
             $parsed = $this->parseStructuredReply($rawOutput, $detectedLanguage);
             $detectedLanguage = $parsed['detected_language'];
             $replyText = $parsed['reply'];
+            $intentOrTopic = $parsed['intent_or_topic'];
+            $needsFollowup = $parsed['needs_followup'];
+            $escalationSuggested = $parsed['escalation_suggested'];
+            $notes = $parsed['notes'];
         } catch (ProviderException|Throwable $e) {
             Log::warning('Voice LLM turn failed', [
                 'driver' => $llmDriver,
@@ -107,7 +115,7 @@ class VoiceTurnService
         }
         $llmMs = (int) round((microtime(true) - $llmStart) * 1000);
 
-        $this->recordLanguageChangeIfAny($session, $detectedLanguage);
+        $languageSwitched = $this->recordLanguageChangeIfAny($session, $detectedLanguage);
 
         // TTS resolution / optional server-side synthesis
         $ttsStart = microtime(true);
@@ -165,9 +173,14 @@ class VoiceTurnService
         return [
             'user_text' => $userText,
             'detected_language' => $detectedLanguage,
+            'language_switched' => $languageSwitched,
             'reply_text' => $replyText,
             'reply_audio_url' => $replyAudioUrl,
             'voice_id' => $voiceId,
+            'intent_or_topic' => $intentOrTopic,
+            'needs_followup' => $needsFollowup,
+            'escalation_suggested' => $escalationSuggested,
+            'notes' => $notes,
             'latency_ms' => $latency,
             'warnings' => $warnings,
         ];
@@ -181,23 +194,42 @@ class VoiceTurnService
             ? 'IMPORTANT: Speech recognition confidence was low. Politely ask the user which language they prefer (e.g., Sinhala, Tamil, or English) and ask them to repeat if needed.'
             : '';
 
+        $sections = array_filter([
+            $agent->persona_role ? "Persona: {$agent->persona_role}" : null,
+            $agent->mission_goal ? "Goal: {$agent->mission_goal}" : null,
+            $agent->conversation_style ? "Conversation Style: {$agent->conversation_style}" : null,
+            $agent->guardrails ? "Guardrails: {$agent->guardrails}" : null,
+            $agent->knowledge_context ? "Business Knowledge Context:\n{$agent->knowledge_context}" : null,
+            $agent->system_instructions ? "Additional Instructions: {$agent->system_instructions}" : null,
+        ]);
+
+        $corePrompt = implode("\n\n", $sections);
+
         return trim(<<<PROMPT
-{$agent->system_instructions}
+{$corePrompt}
 
 Response rules:
-- Keep your reply to at most {$maxSentences} short, natural spoken sentences.
+- Think naturally and respond conversationally on your own; do not follow a rigid script.
+- Keep your reply to at most {$maxSentences} short, natural spoken sentences (no markdown, bullets, or emojis).
 - Detect the language of the user's latest message and reply in that exact language.
 - Use natural, standard, properly spelled script (do not invent or garble words).
 - {$hintNote}
 {$confidenceNote}
 
 You MUST respond ONLY with a valid JSON object matching this exact schema (no markdown, no extra text). Use raw UTF-8 characters directly in JSON strings (never use \uXXXX unicode escapes):
-{"detected_language": "<ISO-639-1 code such as en, si, ta>", "reply": "<your spoken response>"}
+{"detected_language": "<ISO-639-1 code such as en, si, ta>", "reply": "<your spoken response>", "intent_or_topic": "<short 2-5 word topic>", "needs_followup": false, "escalation_suggested": false, "notes": "<optional brief note or null>"}
 PROMPT);
     }
 
     /**
-     * @return array{detected_language: string, reply: string}
+     * @return array{
+     *     detected_language: string,
+     *     reply: string,
+     *     intent_or_topic: ?string,
+     *     needs_followup: bool,
+     *     escalation_suggested: bool,
+     *     notes: ?string
+     * }
      */
     private function parseStructuredReply(string $rawOutput, string $fallbackLanguage): array
     {
@@ -214,6 +246,10 @@ PROMPT);
             return [
                 'detected_language' => $lang,
                 'reply' => trim($decoded['reply']),
+                'intent_or_topic' => isset($decoded['intent_or_topic']) && is_string($decoded['intent_or_topic']) ? trim($decoded['intent_or_topic']) : null,
+                'needs_followup' => (bool) ($decoded['needs_followup'] ?? false),
+                'escalation_suggested' => (bool) ($decoded['escalation_suggested'] ?? false),
+                'notes' => isset($decoded['notes']) && is_string($decoded['notes']) ? trim($decoded['notes']) : null,
             ];
         }
 
@@ -231,12 +267,20 @@ PROMPT);
             return [
                 'detected_language' => $lang,
                 'reply' => trim($reply),
+                'intent_or_topic' => null,
+                'needs_followup' => false,
+                'escalation_suggested' => false,
+                'notes' => null,
             ];
         }
 
         return [
             'detected_language' => $fallbackLanguage,
             'reply' => $cleaned,
+            'intent_or_topic' => null,
+            'needs_followup' => false,
+            'escalation_suggested' => false,
+            'notes' => null,
         ];
     }
 
@@ -252,12 +296,14 @@ PROMPT);
         return preg_replace('/[^a-z]/', '', $base) ?: null;
     }
 
-    private function recordLanguageChangeIfAny(TestSession $session, string $newLanguage): void
+    private function recordLanguageChangeIfAny(TestSession $session, string $newLanguage): bool
     {
         $previous = $session->current_language;
         $metadata = is_array($session->metadata) ? $session->metadata : [];
+        $switched = false;
 
         if ($previous !== null && $previous !== $newLanguage) {
+            $switched = true;
             $changes = $metadata['language_changes'] ?? [];
             $changes[] = [
                 'from' => $previous,
@@ -272,5 +318,7 @@ PROMPT);
             'current_language' => $newLanguage,
             'metadata' => $metadata,
         ])->save();
+
+        return $switched;
     }
 }

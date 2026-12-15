@@ -95,6 +95,7 @@ class VoiceApiTest extends TestCase
 
         $turn1->assertOk()
             ->assertJsonPath('detected_language', 'si')
+            ->assertJsonPath('language_switched', true)
             ->assertJsonPath('voice_id', 'si-LK')
             ->assertJsonCount(0, 'warnings');
 
@@ -145,5 +146,25 @@ class VoiceApiTest extends TestCase
         $response->assertOk();
         $this->assertNotEmpty($response->json('reply_text'));
         $this->assertNotEmpty($response->json('warnings'));
+    }
+
+    public function test_adaptive_opening_style_does_not_force_scripted_greeting_and_sessions_list_works(): void
+    {
+        $agent = $this->createAgent([
+            'opening_style' => 'adaptive',
+            'greeting' => 'Should not be forced',
+        ]);
+
+        $start = $this->postJson("/api/v1/agents/{$agent->id}/test/start")
+            ->assertCreated()
+            ->assertJsonPath('opening_style', 'adaptive')
+            ->assertJsonPath('greeting', '');
+
+        $this->assertDatabaseCount('session_messages', 0);
+
+        $this->getJson('/api/v1/sessions')
+            ->assertOk()
+            ->assertJsonCount(1, 'sessions')
+            ->assertJsonPath('sessions.0.id', $start->json('session_id'));
     }
 }

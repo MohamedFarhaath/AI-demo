@@ -18,8 +18,14 @@ class UpdateAgentRequest extends FormRequest
 
         return [
             'name' => ['sometimes', 'string', 'max:120'],
-            'greeting' => ['sometimes', 'string', 'max:1000'],
-            'system_instructions' => ['sometimes', 'string', 'max:8000'],
+            'greeting' => ['nullable', 'string', 'max:1000'],
+            'system_instructions' => ['nullable', 'string', 'max:8000'],
+            'persona_role' => ['nullable', 'string', 'max:2000'],
+            'mission_goal' => ['nullable', 'string', 'max:4000'],
+            'conversation_style' => ['nullable', 'string', 'max:4000'],
+            'guardrails' => ['nullable', 'string', 'max:4000'],
+            'knowledge_context' => ['nullable', 'string', 'max:12000'],
+            'opening_style' => ['sometimes', 'string', Rule::in(['open_welcome', 'adaptive'])],
             'llm_provider' => ['sometimes', 'string', Rule::in($allowedProviders)],
             'llm_model' => ['nullable', 'string', 'max:120'],
             'voice_map' => ['sometimes', 'array'],

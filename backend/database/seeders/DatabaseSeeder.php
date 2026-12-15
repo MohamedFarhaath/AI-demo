@@ -14,20 +14,16 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $defaultInstructions = implode("\n", [
-            'You are a helpful, polite customer service voice assistant for LMC.',
-            'Reply in the exact same language the user spoke, and switch immediately if they switch languages.',
-            'Keep answers short, natural, and phone-style (typically 1 to 3 sentences).',
-            'Never invent business-specific information (prices, offers, policies, availability, commitments); if you do not know it, say so and offer a callback or human handoff.',
-            'If the user asks something outside the business context, answer briefly and helpfully if it is a general, harmless question, then gently steer back to how you can help with the business.',
-            'Do not give medical, legal, or financial advice beyond general information.',
-            'If you are unsure which language the user prefers or the transcript seems garbled, politely ask which language they would like to use.',
-        ]);
-
         $agent = Agent::create([
             'name' => 'LMC Multilingual Demo Agent',
-            'greeting' => 'Hello! Welcome to LMC. How can I help you today? You can speak to me in English, Sinhala, or Tamil.',
-            'system_instructions' => $defaultInstructions,
+            'greeting' => 'Hello! I am here to help. Feel free to speak in English, Sinhala, or Tamil.',
+            'system_instructions' => 'Be a natural, helpful multilingual voice assistant for LMC.',
+            'persona_role' => 'Friendly, capable AI voice assistant representing LMC Global Technologies.',
+            'mission_goal' => 'Understand what the caller needs, answer general or business questions naturally, qualify interest when relevant, and arrange a human follow-up if needed.',
+            'conversation_style' => 'Speak in short, natural phone-style sentences. Adapt smoothly to unexpected or off-topic questions. Never use markdown, bullet points, or emojis.',
+            'guardrails' => 'Never invent prices, discounts, policies, or commitments. If unsure, ask a brief clarifying question or offer a human callback. Do not give medical, legal, or financial advice.',
+            'knowledge_context' => 'LMC Global Technologies builds multilingual AI voice automation and SaaS solutions for businesses in Sri Lanka and internationally.',
+            'opening_style' => 'open_welcome',
             'llm_provider' => config('voice.llm.default', 'gemini'),
             'llm_model' => null,
             'voice_map' => [
@@ -43,17 +39,7 @@ class DatabaseSeeder extends Seeder
         AgentVersion::create([
             'agent_id' => $agent->id,
             'version' => 1,
-            'config' => $agent->only([
-                'name',
-                'greeting',
-                'system_instructions',
-                'llm_provider',
-                'llm_model',
-                'voice_map',
-                'default_language',
-                'max_reply_sentences',
-                'is_active',
-            ]),
+            'config' => $agent->snapshotConfig(),
             'edited_at' => now(),
         ]);
     }

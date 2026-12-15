@@ -29,7 +29,7 @@ class VoiceTestController extends Controller
             'started_at' => now(),
         ]);
 
-        if (trim($agent->greeting) !== '') {
+        if (($agent->opening_style ?? 'open_welcome') === 'open_welcome' && trim((string) $agent->greeting) !== '') {
             SessionMessage::create([
                 'test_session_id' => $session->id,
                 'role' => 'assistant',
@@ -43,11 +43,26 @@ class VoiceTestController extends Controller
         return response()->json([
             'session_id' => $session->id,
             'agent_id' => $agent->id,
-            'greeting' => $agent->greeting,
+            'opening_style' => $agent->opening_style ?? 'open_welcome',
+            'greeting' => ($agent->opening_style ?? 'open_welcome') === 'open_welcome' ? $agent->greeting : '',
             'default_language' => $agent->default_language,
             'voice_id' => $agent->resolveVoiceForLanguage($agent->default_language),
             'voice_map' => $agent->voice_map ?? [],
         ], 201);
+    }
+
+    public function sessions(): JsonResponse
+    {
+        $sessions = TestSession::query()
+            ->with('agent:id,name')
+            ->withCount('messages')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get();
+
+        return response()->json([
+            'sessions' => $sessions,
+        ]);
     }
 
     public function turn(TurnRequest $request, int $id, VoiceTurnService $voiceTurn): JsonResponse
