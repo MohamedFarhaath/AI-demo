@@ -28,6 +28,7 @@ export function App() {
     startListening,
     stopListening,
     speak,
+    playReplyAudio,
     stopSpeaking,
   } = useBrowserSpeech();
 
@@ -183,7 +184,7 @@ export function App() {
 
       setLastConfirmedLang(res.detected_language);
 
-      const ttsResult = speak(res.reply_text, res.voice_id || res.detected_language);
+      const ttsResult = playReplyAudio(res.reply_text, res.voice_id || res.detected_language, res.reply_audio_url);
       const combinedWarnings = [...(res.warnings || [])];
       if (ttsResult.warning) {
         combinedWarnings.push(ttsResult.warning);

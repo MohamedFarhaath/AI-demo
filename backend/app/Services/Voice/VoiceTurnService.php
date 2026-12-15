@@ -10,6 +10,8 @@ use App\Services\Voice\Exceptions\ProviderException;
 use App\Services\Voice\Exceptions\UnsupportedLanguageException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class VoiceTurnService
@@ -121,15 +123,27 @@ class VoiceTurnService
         $ttsStart = microtime(true);
         $voiceId = $agent->resolveVoiceForLanguage($detectedLanguage);
         $replyAudioUrl = null;
+        $ttsDriver = $this->providers->activeTtsDriver();
 
-        if ($voiceId === null) {
-            $warnings[] = "No voice configured for language '{$detectedLanguage}' in agent voice_map; returning text reply only.";
-        } elseif ($this->providers->activeTtsDriver() !== 'browser') {
+        if ($ttsDriver !== 'browser') {
             try {
-                $this->providers->tts()->synthesize($replyText, $voiceId);
-            } catch (UnsupportedLanguageException $e) {
-                $warnings[] = $e->getMessage();
+                $ttsResult = $this->providers->tts($ttsDriver)->synthesize($replyText, $detectedLanguage);
+                if (! empty($ttsResult['audio'])) {
+                    $ext = $this->extensionForMime((string) ($ttsResult['mime'] ?? 'audio/mpeg'));
+                    $filename = Str::uuid()->toString().".{$ext}";
+                    Storage::disk('local')->put("tts/{$filename}", $ttsResult['audio']);
+                    $replyAudioUrl = url("/api/v1/tts-audio/{$filename}");
+                }
+            } catch (UnsupportedLanguageException|ProviderException|Throwable $e) {
+                Log::warning('Voice TTS turn failed; falling back to browser/text', [
+                    'driver' => $ttsDriver,
+                    'language' => $detectedLanguage,
+                    'error' => $e->getMessage(),
+                ]);
+                $warnings[] = "Server TTS fallback ({$ttsDriver}): {$e->getMessage()}";
             }
+        } elseif ($voiceId === null) {
+            $warnings[] = "No voice configured for language '{$detectedLanguage}' in agent voice_map; returning text reply only.";
         }
         $ttsMs = (int) round((microtime(true) - $ttsStart) * 1000);
         $totalMs = $sttMs + $llmMs + $ttsMs;
@@ -294,6 +308,18 @@ PROMPT);
         $base = explode('-', $normalized)[0];
 
         return preg_replace('/[^a-z]/', '', $base) ?: null;
+    }
+
+    private function extensionForMime(string $mime): string
+    {
+        return match (strtolower(trim($mime))) {
+            'audio/wav' => 'wav',
+            'audio/opus' => 'opus',
+            'audio/aac' => 'aac',
+            'audio/flac' => 'flac',
+            'audio/pcm' => 'pcm',
+            default => 'mp3',
+        };
     }
 
     private function recordLanguageChangeIfAny(TestSession $session, string $newLanguage): bool

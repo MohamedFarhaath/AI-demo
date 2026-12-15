@@ -9,6 +9,7 @@ use App\Services\Voice\Providers\BrowserSpeechToText;
 use App\Services\Voice\Providers\BrowserTextToSpeech;
 use App\Services\Voice\Providers\GeminiLLM;
 use App\Services\Voice\Providers\OllamaLLM;
+use App\Services\Voice\Providers\OpenAiCompatibleTextToSpeech;
 use Tests\TestCase;
 
 class ProviderManagerTest extends TestCase
@@ -19,6 +20,7 @@ class ProviderManagerTest extends TestCase
 
         $this->assertInstanceOf(BrowserSpeechToText::class, $manager->stt());
         $this->assertInstanceOf(BrowserTextToSpeech::class, $manager->tts());
+        $this->assertInstanceOf(OpenAiCompatibleTextToSpeech::class, $manager->tts('openai_compatible'));
 
         config(['voice.llm.default' => 'gemini']);
         $this->assertInstanceOf(GeminiLLM::class, $manager->llm());

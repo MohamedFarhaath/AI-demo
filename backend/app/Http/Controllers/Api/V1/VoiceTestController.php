@@ -65,6 +65,23 @@ class VoiceTestController extends Controller
         ]);
     }
 
+    public function ttsAudio(string $filename)
+    {
+        if (! preg_match('/^[a-zA-Z0-9\-]+\.(mp3|wav|opus|aac|flac|pcm)$/', $filename)) {
+            abort(404);
+        }
+
+        $path = storage_path("app/private/tts/{$filename}");
+        if (! is_file($path)) {
+            $path = storage_path("app/tts/{$filename}");
+        }
+        if (! is_file($path)) {
+            abort(404);
+        }
+
+        return response()->file($path);
+    }
+
     public function turn(TurnRequest $request, int $id, VoiceTurnService $voiceTurn): JsonResponse
     {
         $agent = Agent::findOrFail($id);

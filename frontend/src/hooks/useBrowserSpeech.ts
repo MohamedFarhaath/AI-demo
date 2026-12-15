@@ -63,6 +63,7 @@ export function useBrowserSpeech() {
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const startTimeRef = useRef<number>(0);
 
   useEffect(() => {
@@ -203,10 +204,61 @@ export function useBrowserSpeech() {
   );
 
   const stopSpeaking = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
     if (isTtsSupported) {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+  }, [isTtsSupported]);
+
+  const playReplyAudio = useCallback(
+    (text: string, langOrVoiceHint: string, replyAudioUrl?: string | null): TtsResult => {
+      stopSpeaking();
+
+      if (replyAudioUrl) {
+        try {
+          const audio = new Audio(replyAudioUrl);
+          audioRef.current = audio;
+          audio.onplay = () => setIsSpeaking(true);
+          audio.onended = () => {
+            audioRef.current = null;
+            setIsSpeaking(false);
+          };
+          audio.onerror = () => {
+            audioRef.current = null;
+            setIsSpeaking(false);
+            speak(text, langOrVoiceHint);
+          };
+          void audio.play().catch(() => {
+            audioRef.current = null;
+            setIsSpeaking(false);
+            speak(text, langOrVoiceHint);
+          });
+          return { spoken: true };
+        } catch {
+          return speak(text, langOrVoiceHint);
+        }
+      }
+
+      return speak(text, langOrVoiceHint);
+    },
+    [speak, stopSpeaking]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (isTtsSupported) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, [isTtsSupported]);
 
   return {
@@ -218,6 +270,7 @@ export function useBrowserSpeech() {
     startListening,
     stopListening,
     speak,
+    playReplyAudio,
     stopSpeaking,
   };
 }

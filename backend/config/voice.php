@@ -26,6 +26,23 @@ return [
             'browser' => [
                 'class' => \App\Services\Voice\Providers\BrowserTextToSpeech::class,
             ],
+            'openai_compatible' => [
+                'class' => \App\Services\Voice\Providers\OpenAiCompatibleTextToSpeech::class,
+                'base_url' => env('OPENAI_TTS_BASE_URL', 'https://api.openai.com'),
+                'api_key' => env('OPENAI_TTS_API_KEY', ''),
+                'require_api_key' => env('OPENAI_TTS_REQUIRE_KEY', true),
+                'model' => env('OPENAI_TTS_MODEL', 'tts-1'),
+                'speed' => (float) env('OPENAI_TTS_SPEED', 1.0),
+                'response_format' => env('OPENAI_TTS_FORMAT', 'mp3'),
+                'timeout_seconds' => (int) env('OPENAI_TTS_TIMEOUT', 20),
+                'ca_bundle' => env('VOICE_CA_BUNDLE', ''),
+                'voices' => [
+                    'en' => env('OPENAI_TTS_VOICE_EN', 'alloy'),
+                    'ta' => env('OPENAI_TTS_VOICE_TA', ''),
+                    'si' => env('OPENAI_TTS_VOICE_SI', ''),
+                    'default' => env('OPENAI_TTS_VOICE_DEFAULT', ''),
+                ],
+            ],
         ],
     ],
 

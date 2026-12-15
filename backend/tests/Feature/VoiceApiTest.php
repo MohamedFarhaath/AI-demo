@@ -167,4 +167,61 @@ class VoiceApiTest extends TestCase
             ->assertJsonCount(1, 'sessions')
             ->assertJsonPath('sessions.0.id', $start->json('session_id'));
     }
+
+    public function test_openai_compatible_tts_synthesizes_audio_and_falls_back_cleanly_on_missing_voice(): void
+    {
+        config([
+            'voice.llm.drivers.gemini.api_key' => 'test-key',
+            'voice.tts.default' => 'openai_compatible',
+            'voice.tts.drivers.openai_compatible.base_url' => 'https://tts.example.test',
+            'voice.tts.drivers.openai_compatible.api_key' => 'tts-key',
+            'voice.tts.drivers.openai_compatible.voices' => [
+                'en' => 'alloy',
+                'ta' => '',
+                'si' => '',
+                'default' => '',
+            ],
+        ]);
+
+        $agent = $this->createAgent();
+        $sessionId = $this->postJson("/api/v1/agents/{$agent->id}/test/start")
+            ->json('session_id');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [['text' => '{"detected_language":"en","reply":"Hello from server TTS!"}']]],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [['text' => '{"detected_language":"ta","reply":"வணக்கம்!"}']]],
+                    ]],
+                ], 200),
+            'tts.example.test/v1/audio/speech' => Http::response('FAKE_MP3_BYTES', 200, ['Content-Type' => 'audio/mpeg']),
+        ]);
+
+        // Turn 1: English has a configured voice -> returns reply_audio_url
+        $turn1 = $this->postJson("/api/v1/agents/{$agent->id}/test/turn", [
+            'session_id' => $sessionId,
+            'transcript_text' => 'Hello',
+            'language_hint' => 'en',
+        ])->assertOk()
+            ->assertJsonPath('detected_language', 'en');
+
+        $this->assertNotEmpty($turn1->json('reply_audio_url'));
+
+        // Turn 2: Tamil has no configured voice -> falls back cleanly with warning, no crash
+        $turn2 = $this->postJson("/api/v1/agents/{$agent->id}/test/turn", [
+            'session_id' => $sessionId,
+            'transcript_text' => 'வணக்கம்',
+            'language_hint' => 'ta',
+        ])->assertOk()
+            ->assertJsonPath('detected_language', 'ta')
+            ->assertJsonPath('language_switched', true)
+            ->assertJsonPath('reply_audio_url', null);
+
+        $this->assertNotEmpty($turn2->json('warnings'));
+    }
 }
